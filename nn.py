@@ -59,6 +59,7 @@ class Network:
         """
         Expects inputs as (n_in, m) and results as expected outcome (n_out,m)
         """
+        m = inputs.shape[1]
         forward_result = self.forward(inputs)
 
         dZ = 2 * (forward_result[0] - results) * forward_result[1][-1] * (1 - forward_result[1][-1])
@@ -75,7 +76,7 @@ class Network:
 
             if layer_index>0:
                 dZ = self.layers[layer_index].weights .T  @  dZ  * prev_activation * (1 - prev_activation)
-            gradients.append((dW,dB))
+            gradients.append((dW/m,dB/m))
         gradients.reverse()
         return gradients, forward_result
 
@@ -96,4 +97,27 @@ class Network:
             loss = self.avg_mse_loss(backward_result[1][0], training_examples[1])
             print(f"Epoch {i} with Loss: {loss}")
 
+    def train_minibatch_sgd(self, training_examples, epochs, learning_rate, batch_size):
+        """
+        Trains the network using mini-batch stochastic gradient descent.
+        Expects training_examples as ((n_in,m), (n_out,m)) where n is number of neurons and m is the sample size
+        """
+
+        
+        m = training_examples[0].shape[1]
+        for i in range(epochs):
+            for _ in range(max(1, m // batch_size)):
+
+                idx = rng.choice(m, size=min(batch_size, m), replace=False)
+                minibatch_sgd = training_examples[0][:, idx], training_examples[1][:, idx]
+
+                backward_result = self.backward(minibatch_sgd[0], minibatch_sgd[1])
+                gradients = backward_result[0]
+                
+                for layer_index in range(len(self.layers)):
+                    self.layers[layer_index].weights -= gradients[layer_index][0] * learning_rate
+                    self.layers[layer_index].bias -= gradients[layer_index][1] * learning_rate
+                loss = self.avg_mse_loss(backward_result[1][0], minibatch_sgd[1])
+
+            print(f"Epoch {i} with Loss: {loss}")
 

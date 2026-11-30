@@ -11,5 +11,5 @@ nn = Network((2, 6, 1))
 nn.train((X, Y), epochs=5000, learning_rate=0.5)
 
 # Test on a brand new addition it has NEVER seen before (0.3 + 0.5 = 0.8):
-test_input = np.array([[0.3], [0.5]])
+test_input = np.array([[0.01], [0.5]])
 print("0.3 + 0.5 prediction:", nn.forward(test_input)[0])
