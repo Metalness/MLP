@@ -5,18 +5,6 @@ import time
 Inputs are (n, m) where n is the number of features and m is the number of samples
 Weights are (k, n) where k is the number of neurons in the layer, and n is the number of features in the input
 Biases are (k, 1) where k is the number of neurons in the layer
-
---- 2-Layer Backprop Cheat Sheet (MSE Loss, Sigmoid g'(Z) = A * (1 - A)) ---
-
-Layer 2 (Output):
-1. dZ2 = 2 * (A2 - Y) * (A2 * (1 - A2))
-2. dW2 = dZ2 @ A1.T
-3. dB2 = np.sum(dZ2, axis=1, keepdims=True)
-
-Layer 1 (Hidden):
-4. dZ1 = (W2.T @ dZ2) * (A1 * (1 - A1))
-5. dW1 = dZ1 @ X.T
-6. dB1 = np.sum(dZ1, axis=1, keepdims=True)
 """
 
 class Activation:
