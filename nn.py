@@ -1,5 +1,5 @@
 import numpy as np
-
+import time
 
 """
 Inputs are (n, m) where n is the number of features and m is the number of samples
@@ -87,15 +87,16 @@ class Network:
         """
         Expects training_examples as ((n_in,m), (n_out,m)) where n is number of neurons and m is the sample size
         """
-
+        start_time = time.perf_counter()
         for i in range(epochs):
+            epoch_start_time = time.perf_counter()
             backward_result = self.backward(training_examples[0], training_examples[1])
             gradients = backward_result[0]
             for layer_index in range(len(self.layers)):
                 self.layers[layer_index].weights -= gradients[layer_index][0] * learning_rate
                 self.layers[layer_index].bias -= gradients[layer_index][1] * learning_rate
             loss = self.avg_mse_loss(backward_result[1][0], training_examples[1])
-            print(f"Epoch {i} with Loss: {loss}")
+            print(f"Epoch {i} | Loss: {loss} | Epoch Time: {time.perf_counter() - epoch_start_time:.2f}s | Total Time: {time.perf_counter() - start_time:.2f}s")
 
     def train_minibatch_sgd(self, training_examples, epochs, learning_rate, batch_size):
         """
@@ -105,7 +106,11 @@ class Network:
 
         
         m = training_examples[0].shape[1]
+        start_time = time.perf_counter()
+
         for i in range(epochs):
+            epoch_start_time = time.perf_counter()
+
             for _ in range(max(1, m // batch_size)):
 
                 idx = rng.choice(m, size=min(batch_size, m), replace=False)
@@ -119,5 +124,5 @@ class Network:
                     self.layers[layer_index].bias -= gradients[layer_index][1] * learning_rate
                 loss = self.avg_mse_loss(backward_result[1][0], minibatch_sgd[1])
 
-            print(f"Epoch {i} with Loss: {loss}")
+            print(f"Epoch {i} | Loss: {loss} | Epoch Time: {time.perf_counter() - epoch_start_time:.2f}s | Total Time: {time.perf_counter() - start_time:.2f}s")
 
