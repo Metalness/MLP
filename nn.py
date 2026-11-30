@@ -19,26 +19,80 @@ Layer 1 (Hidden):
 6. dB1 = np.sum(dZ1, axis=1, keepdims=True)
 """
 
+class Activation:
+    @staticmethod
+    def sigmoid(z):
+        return 1 / (1 + np.exp(-np.clip(z, -500, 500)))
 
-rng = np.random.default_rng(69)
+    @staticmethod
+    def sigmoid_derivative(a):
+        return a * (1 - a)
 
+    @staticmethod
+    def relu(z):
+        return np.maximum(0, z)
+
+    @staticmethod
+    def relu_derivative(a):
+        return (a > 0).astype(float)
+
+    @staticmethod
+    def softmax(z):
+        exp_z = np.exp(z - np.max(z, axis=0, keepdims=True))
+        return exp_z / np.sum(exp_z, axis=0, keepdims=True)
+
+    def __init__(self, activation_type: str):
+        self.activation_type = activation_type
+        if activation_type == "sigmoid":
+            self.activation = Activation.sigmoid
+            self.backward = lambda a, dA: dA * Activation.sigmoid_derivative(a)
+        elif activation_type == "relu":
+            self.activation = Activation.relu
+            self.backward = lambda a, dA: dA * Activation.relu_derivative(a)
+        elif activation_type == "softmax":
+            self.activation = Activation.softmax
+            self.backward = lambda a, dA: a * (dA - np.sum(dA * a, axis=0, keepdims=True))
+
+class Loss:
+    def __init__(self, loss_type: str):
+        self.loss_type = loss_type
+        if loss_type == "mse":
+            self.loss = lambda y_pred, y_true: np.mean((y_pred - y_true) ** 2)
+            self.backward = lambda y_pred, y_true: 2 * (y_pred - y_true) / y_true.size
+        elif loss_type == "cross_entropy":
+            self.loss = lambda y_pred, y_true: -np.mean(y_true * np.log(y_pred + 1e-15))
+            self.backward = lambda y_pred, y_true: -y_true / (y_pred + 1e-15) / y_true.size
+
+            
 class Layer:
-    def __init__(self, size:int, input_size:int):
-        self.weights = rng.uniform(-0.5, 0.5, size=(size, input_size))
+    def __init__(self, size:int, input_size:int, activation_type:str ="sigmoid"):
+
+        if activation_type == "relu": #he initialization or smth
+            scale = np.sqrt(2.0 / input_size)
+            self.weights = rng.normal(0.0, scale, size=(size, input_size))
+        else:
+            self.weights = rng.uniform(-0.5, 0.5, size=(size, input_size))
         self.bias = rng.uniform(-0.5, 0.5, size=(size,1))
+        self.activation = Activation(activation_type)
     def forward(self, inputs):
         """
         Returns (activated output, non-activated output)
         """
         #expecting inputs as (n,m), weights as (k,n), bias as (k,1) and output as (k,m)
         z = self.weights @ inputs + self.bias
-        return 1 / (1 + np.exp(-z)), z
+        return self.activation.activation(z), z
 
 class Network:
-    def __init__(self, sizes:tuple):
+    def __init__(self, sizes:tuple, types:tuple = None, loss_type:str = "mse", rng_seed:int = 69):
+        global rng
+        rng = np.random.default_rng(rng_seed)
         self.layers = []
+        self.loss = Loss(loss_type)
         for i in range(1, len(sizes)):
-            self.layers.append(Layer(sizes[i], sizes[i-1]))
+            if types is not None and i - 1 < len(types):
+                self.layers.append(Layer(sizes[i], sizes[i-1], types[i-1]))
+            else:
+                self.layers.append(Layer(sizes[i], sizes[i-1]))
     def forward(self, inputs):
         """
         Returns (network output, layer wise activated output, layer wise non-activated output)
@@ -62,8 +116,8 @@ class Network:
         m = inputs.shape[1]
         forward_result = self.forward(inputs)
 
-        dZ = 2 * (forward_result[0] - results) * forward_result[1][-1] * (1 - forward_result[1][-1])
-
+        dA = self.loss.backward(forward_result[0], results)
+        dZ = self.layers[-1].activation.backward(forward_result[0], dA)
         gradients = []
 
         for layer_index in range(len(self.layers) - 1, -1, -1):
@@ -75,13 +129,12 @@ class Network:
             dB = np.sum(dZ, axis=1, keepdims=True)
 
             if layer_index>0:
-                dZ = self.layers[layer_index].weights .T  @  dZ  * prev_activation * (1 - prev_activation)
-            gradients.append((dW/m,dB/m))
+                dA = self.layers[layer_index].weights.T @ dZ
+                dZ = self.layers[layer_index - 1].activation.backward(prev_activation, dA)
+
+            gradients.append((dW,dB))
         gradients.reverse()
         return gradients, forward_result
-
-    def avg_mse_loss(self,outcome, expected):
-        return np.average((outcome-expected)**2)
 
     def train(self, training_examples, epochs, learning_rate):
         """
@@ -95,7 +148,7 @@ class Network:
             for layer_index in range(len(self.layers)):
                 self.layers[layer_index].weights -= gradients[layer_index][0] * learning_rate
                 self.layers[layer_index].bias -= gradients[layer_index][1] * learning_rate
-            loss = self.avg_mse_loss(backward_result[1][0], training_examples[1])
+            loss = self.loss.loss(backward_result[1][0], training_examples[1])
             print(f"Epoch {i} | Loss: {loss} | Epoch Time: {time.perf_counter() - epoch_start_time:.2f}s | Total Time: {time.perf_counter() - start_time:.2f}s")
 
     def train_minibatch_sgd(self, training_examples, epochs, learning_rate, batch_size):
@@ -122,7 +175,6 @@ class Network:
                 for layer_index in range(len(self.layers)):
                     self.layers[layer_index].weights -= gradients[layer_index][0] * learning_rate
                     self.layers[layer_index].bias -= gradients[layer_index][1] * learning_rate
-                loss = self.avg_mse_loss(backward_result[1][0], minibatch_sgd[1])
+                loss = self.loss.loss(backward_result[1][0], minibatch_sgd[1])
 
             print(f"Epoch {i} | Loss: {loss} | Epoch Time: {time.perf_counter() - epoch_start_time:.2f}s | Total Time: {time.perf_counter() - start_time:.2f}s")
-
