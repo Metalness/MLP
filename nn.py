@@ -57,7 +57,7 @@ class Network:
 
     def backward(self, inputs, results):
         """
-        Expects inputs as (n, m) and results as expected outcome (n,1)
+        Expects inputs as (n_in, m) and results as expected outcome (n_out,m)
         """
         forward_result = self.forward(inputs)
 
@@ -72,16 +72,28 @@ class Network:
                 
             dW = dZ @ prev_activation.T
             dB = np.sum(dZ, axis=1, keepdims=True)
-            dZ = self.layers[layer_index].weights .T  @  dZ  * prev_activation * (1 - prev_activation)
+
+            if layer_index>0:
+                dZ = self.layers[layer_index].weights .T  @  dZ  * prev_activation * (1 - prev_activation)
             gradients.append((dW,dB))
+        gradients.reverse()
+        return gradients, forward_result
 
-        return gradients
+    def avg_mse_loss(self,outcome, expected):
+        return np.average((outcome-expected)**2)
+
+    def train(self, training_examples, epochs, learning_rate):
+        """
+        Expects training_examples as ((n_in,m), (n_out,m)) where n is number of neurons and m is the sample size
+        """
+
+        for i in range(epochs):
+            backward_result = self.backward(training_examples[0], training_examples[1])
+            gradients = backward_result[0]
+            for layer_index in range(len(self.layers)):
+                self.layers[layer_index].weights -= gradients[layer_index][0] * learning_rate
+                self.layers[layer_index].bias -= gradients[layer_index][1] * learning_rate
+            loss = self.avg_mse_loss(backward_result[1][0], training_examples[1])
+            print(f"Epoch {i} with Loss: {loss}")
 
 
-
-
-
-
-
-nn = Network((2,3,7))
-print(nn.forward(np.array([[1], [1]])))
